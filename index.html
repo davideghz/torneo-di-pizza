@@ -239,7 +239,7 @@ const others = () => TEAMS.map((_, i) => i).filter(i => i !== S.team);
 let reveal = null; // stato della rivelazione (non salvato)
 
 function renderNav() {
-  const tabs = [["classifica", "La nostra classifica"], ["consegna", "Consegna"], ["risultati", "Risultati"]];
+  const tabs = [["classifica", "Classifica"], ["consegna", "Consegna"], ["risultati", "Risultati"]];
   document.getElementById("nav").innerHTML = S.team === null ? "" :
     tabs.map(([id, l]) => `<button class="${S.tab === id ? "active" : ""}" data-tab="${id}">${l}</button>`).join("");
   const who = document.getElementById("whoami");
