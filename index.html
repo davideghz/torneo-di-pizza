@@ -64,7 +64,7 @@
   textarea, input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px;
     font: inherit; background: #fffdf9; }
   textarea { min-height: 64px; resize: vertical; }
-  .code { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; letter-spacing: .06em; text-align: center;
+  .code { font-family: ui-monospace, Menlo, monospace; font-size: 1.15rem; letter-spacing: .2em; white-space: nowrap; text-align: center;
     background: #fffdf9; border: 2px dashed var(--red); border-radius: 12px; padding: 14px; margin: 10px 0; word-break: break-all; }
   .row { display: flex; gap: 8px; }
   .row > * { flex: 1; }
@@ -146,32 +146,61 @@ function load() {
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 
 /* ======================= Codici di consegna =======================
-   Formato: T-abc-abc-abc-abc-K
-   T = squadra che vota (1..4); ogni gruppo = ordine delle altre 3 squadre (1..4)
-   per Bontà, Presentazione, Innovazione, Servizio; K = cifra di controllo.  */
-function checksum(digits) {
-  let s = 0;
-  [...digits].forEach((c, i) => { s += (i + 1) * Number(c); });
-  return String(s % 10);
+   Codice di 5 caratteri (es. "QH7RM") che non lascia leggere la classifica.
+   1) squadra + 4 classifiche → un numero v: ogni classifica di 3 squadre è una delle
+      6 permutazioni possibili, quindi v = squadra·6⁴ + Σ perm_d·6^d  (0 ≤ v < 5184).
+   2) v viene "mescolato" con una funzione invertibile su 25 bit (moltiplicazioni modulari
+      e xor-shift), così codici vicini non si somigliano.
+   3) il risultato è scritto in base 32 senza caratteri ambigui (niente 0/O e 1/I).
+   Un errore di battitura produce quasi sempre un numero ≥ 5184 → codice non valido. */
+const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 simboli, senza 0/O e 1/I
+const CODE_LEN = 5, BITS = 25, M = 2 ** BITS;
+const MIX = [[0x1A2B3C5, 0x0F1E2D], [0x13579BD, 0x02468A]]; // moltiplicatori dispari + offset
+const PERMS = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+const mulmod = (a, b) => Number((BigInt(a) * BigInt(b)) % BigInt(M));
+function invmod(a) { let x = a; for (let i = 0; i < 6; i++) x = mulmod(x, (2 - mulmod(a, x) + 2 * M) % M); return x; }
+const MIX_INV = MIX.map(([a, b]) => [invmod(a), b]);
+const xs = (x, k) => x ^ (x >>> k);
+function unxs(y, k) { let x = y; for (let i = 0; i < Math.ceil(BITS / k); i++) x = y ^ (x >>> k); return x; }
+function mix(x) {
+  x = (mulmod(x, MIX[0][0]) + MIX[0][1]) % M; x = xs(x, 12);
+  x = (mulmod(x, MIX[1][0]) + MIX[1][1]) % M; x = xs(x, 13);
+  return x;
 }
+function unmix(x) {
+  x = unxs(x, 13); x = mulmod((x - MIX_INV[1][1] + M) % M, MIX_INV[1][0]);
+  x = unxs(x, 12); x = mulmod((x - MIX_INV[0][1] + M) % M, MIX_INV[0][0]);
+  return x;
+}
+const othersOf = team => TEAMS.map((_, i) => i).filter(i => i !== team);
+const MAXV = TEAMS.length * 6 ** DIMS.length;
+
 function encode(team, ranks) {
-  const body = [team + 1, ...DIMS.map(d => ranks[d.id].map(t => t + 1).join(""))].join("-");
-  return body + "-" + checksum(body.replace(/-/g, ""));
+  const oth = othersOf(team);
+  let v = team;
+  for (let d = DIMS.length - 1; d >= 0; d--) {
+    const pos = ranks[DIMS[d].id].map(t => oth.indexOf(t));
+    v = v * 6 + PERMS.findIndex(p => p.join() === pos.join());
+  }
+  let x = mix(v), out = "";
+  for (let i = 0; i < CODE_LEN; i++) { out = ALPHABET[x & 31] + out; x >>>= 5; }
+  return out;
 }
 function decode(code) {
-  const clean = (code || "").replace(/[^0-9]/g, "");
-  if (clean.length !== 1 + 3 * DIMS.length + 1) return { error: "Il codice deve avere " + (2 + 3 * DIMS.length) + " cifre." };
-  const body = clean.slice(0, -1), k = clean.slice(-1);
-  if (checksum(body) !== k) return { error: "Cifra di controllo errata: ricontrolla il codice." };
-  const team = Number(body[0]) - 1;
-  if (!(team >= 0 && team < TEAMS.length)) return { error: "Squadra non valida." };
-  const others = TEAMS.map((_, i) => i).filter(i => i !== team).sort().join("");
-  const ranks = {};
-  for (let d = 0; d < DIMS.length; d++) {
-    const grp = [...body.slice(1 + 3 * d, 4 + 3 * d)].map(c => Number(c) - 1);
-    if ([...grp].sort().join("") !== others) return { error: "Classifica di " + DIMS[d].name + " non valida." };
-    ranks[DIMS[d].id] = grp;
+  const clean = (code || "").toUpperCase().replace(/[\s-]/g, "");
+  if (clean.length !== CODE_LEN) return { error: `Il codice deve avere ${CODE_LEN} caratteri.` };
+  let x = 0;
+  for (const ch of clean) {
+    const k = ALPHABET.indexOf(ch);
+    if (k < 0) return { error: `Carattere non valido: «${ch}».` };
+    x = x * 32 + k;
   }
+  let v = unmix(x);
+  if (v >= MAXV) return { error: "Codice non valido: ricontrollatelo." };
+  const ranks = {};
+  for (let d = 0; d < DIMS.length; d++) { ranks[DIMS[d].id] = v % 6; v = Math.floor(v / 6); }
+  const team = v, oth = othersOf(team);
+  for (const d of DIMS) ranks[d.id] = PERMS[ranks[d.id]].map(i => oth[i]);
   return { team, ranks };
 }
 
@@ -333,7 +362,7 @@ function renderResults() {
         const p = parsed[i];
         const st = !S.codes[i] ? "" : p.error ? `<div class="status err">${esc(p.error)}</div>` : `<div class="status ok">✓ Codice valido</div>`;
         return `<div class="slot"><label>${esc(t)}${i === S.team ? " (voi)" : ""}</label>
-          <input type="text" inputmode="numeric" data-code="${i}" value="${esc(S.codes[i] || "")}" placeholder="es. 1-234-342-…" ${i === S.team && S.tasted.length === others().length ? "readonly" : ""}>
+          <input type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" data-code="${i}" value="${esc(S.codes[i] || "")}" placeholder="es. QH7RM" ${i === S.team && S.tasted.length === others().length ? "readonly" : ""}>
           ${st}</div>`;
       }).join("")}
       <button class="btn block" id="go" ${allOk ? "" : "disabled"}>🎉 Rivela i risultati</button>
