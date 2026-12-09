@@ -8,7 +8,7 @@ Web app statica (un solo `index.html`, nessun database) per il torneo di pizza t
   <img src="screenshots.png" alt="L'app su mobile: la classifica di una squadra, la pagina Consegna con il QR e la rivelazione del vincitore" width="840">
 </p>
 
-- Ogni squadra, dopo ogni cena, inserisce la pizzeria assaggiata nella propria classifica per ogni dimensione (Bontà, Presentazione, Innovazione, Servizio) e la riordina trascinando.
+- Ogni squadra, dopo ogni cena, inserisce la pizzeria assaggiata nella propria classifica per ogni criterio (Bontà, Presentazione, Innovazione, Servizio) e la riordina trascinando.
 - I dati restano nel browser (localStorage), con backup/ripristino in JSON.
 - A fine torneo ogni squadra consegna la sua classifica: chi presenta inquadra con la fotocamera il QR nella pagina **Consegna** di ogni telefono (oppure incolla il codice di 5 caratteri, che non lascia leggere la classifica), poi rivela i risultati.
 

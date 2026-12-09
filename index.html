@@ -207,8 +207,8 @@ function decode(code) {
 /* ======================= Calcolo risultati ======================= */
 function compute(ballots) { // ballots: [{team, ranks}]
   const n = TEAMS.length;
-  const per = DIMS.map(() => Array(n).fill(0));       // punti per dimensione
-  const firstsDim = DIMS.map(() => Array(n).fill(0)); // primi posti per dimensione
+  const per = DIMS.map(() => Array(n).fill(0));       // punti per criterio
+  const firstsDim = DIMS.map(() => Array(n).fill(0)); // primi posti per criterio
   const above = Array.from({ length: n }, () => Array(n).fill(0)); // above[a][b] = volte a sopra b
   ballots.forEach(b => DIMS.forEach((d, di) => {
     const r = b.ranks[d.id];
@@ -237,7 +237,7 @@ function compute(ballots) { // ballots: [{team, ranks}]
   const place = []; // posizione con gestione ex aequo
   order.forEach((t, i) => { place[t] = (i > 0 && key(order[i - 1]) === key(t)) ? place[order[i - 1]] : i + 1; });
 
-  // Vincitori per dimensione: punti → primi posti in quella dimensione
+  // Vincitori per criterio: punti → primi posti in quel criterio
   const dimWinners = DIMS.map((_, di) => {
     const best = Math.max(...per[di]);
     let w = TEAMS.map((_, t) => t).filter(t => per[di][t] === best);
@@ -272,7 +272,7 @@ function renderPick() {
   $app.innerHTML = `
     <div class="card">
       <h2>Chi siete?</h2>
-      <p class="hint">Scegliete la vostra squadra. Non potrete votare voi stessi: ordinerete le altre tre pizzerie per ogni dimensione.</p>
+      <p class="hint">Scegliete la vostra squadra. Non potrete votare voi stessi: ordinerete le altre tre pizzerie per ogni criterio.</p>
       <div class="team-pick">${TEAMS.map((t, i) => `<button class="btn secondary" data-pick="${i}">${esc(t)}</button>`).join("")}</div>
     </div>
     ${installCard()}
@@ -285,7 +285,7 @@ function renderRanking() {
   $app.innerHTML = `
     <div class="card">
       <h2>Cene assaggiate</h2>
-      <p class="hint">Dopo ogni cena, aggiungete la pizzeria che vi ha ospitato e collocatela nella vostra classifica, dimensione per dimensione. La classifica resta sul vostro telefono, in segreto.</p>
+      <p class="hint">Dopo ogni cena, aggiungete la pizzeria che vi ha ospitato e collocatela nella vostra classifica, criterio per criterio. La classifica resta sul vostro telefono, in segreto.</p>
       <div class="chips">
         ${toTaste.map(t => S.tasted.includes(t)
           ? `<span class="chip done">✓ ${esc(TEAMS[t])}</span>`
@@ -369,10 +369,10 @@ function renderResults() {
       ${allOk ? "" : `<p class="small" style="margin-top:8px">Servono tutti e quattro i codici.</p>`}
     </div>
     <details class="card"><summary>Come si calcola il vincitore</summary>
-      <p class="hint" style="margin-top:10px">Per ogni dimensione ogni squadra ordina le altre tre: il 1° posto vale <b>3 punti</b>, il 2° <b>2</b>, il 3° <b>1</b>.
-      Ogni pizzeria riceve quindi le classifiche delle altre 3 squadre su 4 dimensioni (massimo 36 punti).<br><br>
+      <p class="hint" style="margin-top:10px">Per ogni criterio ogni squadra ordina le altre tre: il 1° posto vale <b>3 punti</b>, il 2° <b>2</b>, il 3° <b>1</b>.
+      Ogni pizzeria riceve quindi le classifiche delle altre 3 squadre su 4 criteri (massimo 36 punti).<br><br>
       <b>Pari punti?</b> Conta chi ha ricevuto più primi posti; poi gli scontri diretti tra le squadre a pari merito (quante volte una è stata messa sopra l'altra); poi i punti in Bontà.<br><br>
-      <b>Medaglie:</b> per ogni dimensione vince chi ha più punti in quella dimensione (a parità, più primi posti; altrimenti ex aequo).</p>
+      <b>Medaglie:</b> per ogni criterio vince chi ha più punti in quel criterio (a parità, più primi posti; altrimenti ex aequo).</p>
     </details>`;
   document.getElementById("go").onclick = () => { reveal = { step: 0 }; render(); };
   document.getElementById("scan").onclick = openScanner;
@@ -404,7 +404,7 @@ function renderReveal(R) {
       ${R.order.map(t => `<tr class="${R.place[t] === 1 ? "winner" : ""}"><td>${medal(R.place[t])} ${esc(TEAMS[t])}</td>
         ${DIMS.map((_, di) => `<td>${R.per[di][t]}${R.dimWinners[di].teams.includes(t) ? "★" : ""}</td>`).join("")}
         <td><b>${R.total[t]}</b></td><td>${R.firsts[t]}</td></tr>`).join("")}</table>
-      <p class="small">Punti per dimensione (max 9) · ★ = medaglia della dimensione · 1° = primi posti ricevuti</p></div>`;
+      <p class="small">Punti per criterio (max 9) · ★ = medaglia del criterio · 1° = primi posti ricevuti</p></div>`;
   }
   const last = reveal.step >= steps.length - 1;
   $app.innerHTML = html + `
