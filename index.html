@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>I 4 ristoranti</title>
+<meta name="description" content="La miglior pizza di Milano e provincia">
+<meta name="theme-color" content="#c0392b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="4 ristoranti">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   :root {
     --bg: #fbf6ee; --card: #fff; --ink: #2b2118; --muted: #7a6a5a;
@@ -11,6 +20,7 @@
     --line: #eadfce; --radius: 14px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
     background: var(--bg); color: var(--ink); line-height: 1.4; }
   header { background: var(--red); color: #fff; padding: 18px 16px 14px;
@@ -109,6 +119,8 @@
     <p class="hint" style="margin:0">Inquadrate il QR con la fotocamera del telefono.</p>
     <div class="qr" id="qrBox"></div>
     <div class="link" id="qrLink"></div>
+    <p class="hint" id="installHint" style="margin:12px 0 0"></p>
+    <button class="btn block" id="installBtn" hidden>📲 Installa l'app sul telefono</button>
     <div class="row" style="margin-top:12px">
       <button class="btn secondary" id="qrCopy">Copia link</button>
       <button class="btn ghost" id="qrClose">Chiudi</button>
@@ -407,7 +419,7 @@ document.addEventListener("pointerdown", e => {
   const from = items.indexOf(li);
   drag = { li, list, items, rects, from, to: from, startY: e.clientY, id: e.pointerId,
            step: items.length > 1 ? rects[1].top - rects[0].top : 0 };
-  grip.setPointerCapture(e.pointerId);
+  try { grip.setPointerCapture(e.pointerId); } catch {}
   li.classList.add("dragging");
   navigator.vibrate?.(10);
 });
@@ -498,6 +510,29 @@ document.getElementById("qrCopy").onclick = async e => {
 };
 
 render();
+
+/* ======================= Installazione (PWA) ======================= */
+let installEvt = null;
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function updateInstallUI() {
+  const btn = document.getElementById("installBtn"), hint = document.getElementById("installHint");
+  btn.hidden = !installEvt || standalone;
+  hint.textContent = standalone ? "" : installEvt ? "" : isIOS
+    ? "Per averla sulla schermata Home: Safari → Condividi ⬆︎ → «Aggiungi alla schermata Home»."
+    : "Per averla sulla schermata Home: menu del browser → «Installa app» o «Aggiungi a schermata Home».";
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; updateInstallUI(); });
+window.addEventListener("appinstalled", () => { installEvt = null; updateInstallUI(); });
+document.getElementById("installBtn").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice; installEvt = null; updateInstallUI();
+};
+updateInstallUI();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
 </script>
 </body>
 </html>
