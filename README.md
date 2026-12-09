@@ -34,6 +34,8 @@ L'app è una PWA: si installa dal browser, senza passare dagli store, e compare 
 
 ## Sviluppo
 
+QR di test per provare lo scanner e la classifica finale: https://torneo-di-pizza.vercel.app/test-qr.html
+
 Per provarla in locale: `python3 -m http.server` e aprite http://localhost:8000.
 
 Librerie incluse in `vendor/`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) per creare i QR e [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) per leggerli dalla fotocamera.
