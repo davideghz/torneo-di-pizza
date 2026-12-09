@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torneo della Pizza</title>
+<style>
+  :root {
+    --bg: #fbf6ee; --card: #fff; --ink: #2b2118; --muted: #7a6a5a;
+    --red: #c0392b; --red-soft: #f6dcd6; --green: #3f7d3a; --gold: #d4a017;
+    --line: #eadfce; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.4; }
+  header { background: var(--red); color: #fff; padding: 18px 16px 14px;
+    padding-top: calc(18px + env(safe-area-inset-top)); }
+  header h1 { margin: 0; font-size: 1.35rem; }
+  header .sub { opacity: .85; font-size: .9rem; margin-top: 2px; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  nav button { flex: 1; border: 0; background: none; padding: 12px 4px; font-size: .92rem; color: var(--muted);
+    border-bottom: 3px solid transparent; cursor: pointer; }
+  nav button.active { color: var(--red); border-bottom-color: var(--red); font-weight: 600; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 14px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .card h3 { font-size: .98rem; margin: 0 0 2px; }
+  .hint { color: var(--muted); font-size: .86rem; margin: 0 0 10px; }
+  .btn { display: inline-block; border: 0; border-radius: 10px; padding: 11px 14px; font-size: .95rem;
+    cursor: pointer; background: var(--red); color: #fff; font-weight: 600; }
+  .btn.secondary { background: var(--red-soft); color: var(--red); }
+  .btn.ghost { background: none; color: var(--muted); border: 1px solid var(--line); }
+  .btn.block { display: block; width: 100%; margin-top: 8px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .team-pick button { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+  ol.rank { list-style: none; padding: 0; margin: 8px 0 0; }
+  ol.rank li { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 6px; background: #fffdf9; }
+  .pos { width: 28px; height: 28px; border-radius: 50%; background: var(--red); color: #fff; display: flex;
+    align-items: center; justify-content: center; font-weight: 700; font-size: .9rem; flex: none; }
+  .pos.p2 { background: #a0522d; } .pos.p3 { background: #b8a089; }
+  ol.rank .name { flex: 1; font-weight: 500; }
+  ol.rank li { transition: transform .18s ease, box-shadow .18s ease; user-select: none; -webkit-user-select: none; }
+  ol.rank li.dragging { transition: box-shadow .18s ease; position: relative; z-index: 2;
+    box-shadow: 0 8px 20px rgba(60, 30, 10, .18); background: #fff; border-color: var(--red); }
+  .grip { touch-action: none; cursor: grab; color: var(--muted); font-size: 1.3rem; width: 44px; height: 36px;
+    display: flex; align-items: center; justify-content: center; border-radius: 8px; flex: none; }
+  .grip:active { cursor: grabbing; background: var(--red-soft); color: var(--red); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px dashed var(--red); color: var(--red); background: #fff; border-radius: 20px;
+    padding: 8px 12px; font-size: .9rem; cursor: pointer; }
+  .chip.done { border-style: solid; background: var(--red-soft); }
+  textarea, input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+    font: inherit; background: #fffdf9; }
+  textarea { min-height: 64px; resize: vertical; }
+  .code { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; letter-spacing: .06em; text-align: center;
+    background: #fffdf9; border: 2px dashed var(--red); border-radius: 12px; padding: 14px; margin: 10px 0; word-break: break-all; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .slot { margin-bottom: 12px; }
+  .slot label { font-weight: 600; font-size: .92rem; display: block; margin-bottom: 4px; }
+  .status { font-size: .84rem; margin-top: 4px; }
+  .ok { color: var(--green); } .err { color: var(--red); }
+  .reveal { text-align: center; padding: 28px 16px; }
+  .reveal .dim { text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-size: .8rem; }
+  .reveal .big { font-size: 1.6rem; font-weight: 800; margin: 10px 0; }
+  .reveal .emoji { font-size: 3rem; }
+  .reveal .pts { color: var(--muted); }
+  .fade { animation: fade .5s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: center; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.winner td { font-weight: 700; }
+  .small { font-size: .8rem; color: var(--muted); }
+  .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px; font-size: .88rem; margin-bottom: 10px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍕 Torneo della Pizza</h1>
+  <div class="sub" id="whoami">Classifiche, non voti</div>
+</header>
+<nav id="nav"></nav>
+<main id="app"></main>
+
+<script>
+/* ======================= Configurazione ======================= */
+const TEAMS = [
+  "Pizzeria O' Miracolo",
+  "Pizzeria del Re",
+  "Pizzeria Terrazzi",
+  "Pizzeria della Luna",
+];
+const DIMS = [
+  { id: "bonta", name: "Bontà", emoji: "😋", desc: "gusto, impasto, cottura, equilibrio, qualità degli ingredienti" },
+  { id: "pres",  name: "Presentazione", emoji: "🎨", desc: "aspetto della pizza, impiattamento, cura della tavola" },
+  { id: "innov", name: "Innovazione", emoji: "💡", desc: "originalità dei condimenti, abbinamenti inediti, tocco personale" },
+  { id: "serv",  name: "Servizio", emoji: "🛎️", desc: "accoglienza, tempi di uscita delle pizze, attenzione agli ospiti" },
+];
+const POINTS = [3, 2, 1]; // Borda: 1° = 3, 2° = 2, 3° = 1
+const KEY = "torneoPizza_v1";
+
+/* ======================= Stato ======================= */
+function emptyState() {
+  return { team: null, tasted: [], ranks: Object.fromEntries(DIMS.map(d => [d.id, []])),
+           notes: {}, codes: {}, tab: "classifica" };
+}
+let S = load();
+function load() {
+  try { return Object.assign(emptyState(), JSON.parse(localStorage.getItem(KEY)) || {}); }
+  catch { return emptyState(); }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+
+/* ======================= Codici di consegna =======================
+   Formato: T-abc-abc-abc-abc-K
+   T = squadra che vota (1..4); ogni gruppo = ordine delle altre 3 squadre (1..4)
+   per Bontà, Presentazione, Innovazione, Servizio; K = cifra di controllo.  */
+function checksum(digits) {
+  let s = 0;
+  [...digits].forEach((c, i) => { s += (i + 1) * Number(c); });
+  return String(s % 10);
+}
+function encode(team, ranks) {
+  const body = [team + 1, ...DIMS.map(d => ranks[d.id].map(t => t + 1).join(""))].join("-");
+  return body + "-" + checksum(body.replace(/-/g, ""));
+}
+function decode(code) {
+  const clean = (code || "").replace(/[^0-9]/g, "");
+  if (clean.length !== 1 + 3 * DIMS.length + 1) return { error: "Il codice deve avere " + (2 + 3 * DIMS.length) + " cifre." };
+  const body = clean.slice(0, -1), k = clean.slice(-1);
+  if (checksum(body) !== k) return { error: "Cifra di controllo errata: ricontrolla il codice." };
+  const team = Number(body[0]) - 1;
+  if (!(team >= 0 && team < TEAMS.length)) return { error: "Squadra non valida." };
+  const others = TEAMS.map((_, i) => i).filter(i => i !== team).sort().join("");
+  const ranks = {};
+  for (let d = 0; d < DIMS.length; d++) {
+    const grp = [...body.slice(1 + 3 * d, 4 + 3 * d)].map(c => Number(c) - 1);
+    if ([...grp].sort().join("") !== others) return { error: "Classifica di " + DIMS[d].name + " non valida." };
+    ranks[DIMS[d].id] = grp;
+  }
+  return { team, ranks };
+}
+
+/* ======================= Calcolo risultati ======================= */
+function compute(ballots) { // ballots: [{team, ranks}]
+  const n = TEAMS.length;
+  const per = DIMS.map(() => Array(n).fill(0));       // punti per dimensione
+  const firstsDim = DIMS.map(() => Array(n).fill(0)); // primi posti per dimensione
+  const above = Array.from({ length: n }, () => Array(n).fill(0)); // above[a][b] = volte a sopra b
+  ballots.forEach(b => DIMS.forEach((d, di) => {
+    const r = b.ranks[d.id];
+    r.forEach((t, pos) => {
+      per[di][t] += POINTS[pos];
+      if (pos === 0) firstsDim[di][t]++;
+      r.slice(pos + 1).forEach(u => above[t][u]++);
+    });
+  }));
+  const total = Array(n).fill(0).map((_, t) => per.reduce((s, p) => s + p[t], 0));
+  const firsts = Array(n).fill(0).map((_, t) => firstsDim.reduce((s, f) => s + f[t], 0));
+
+  // Classifica generale: punti → primi posti → scontri diretti tra i pari merito → Bontà
+  const groups = {};
+  TEAMS.forEach((_, t) => { (groups[total[t] + "|" + firsts[t]] ||= []).push(t); });
+  const h2h = (t, grp) => grp.filter(u => u !== t).reduce((s, u) => s + above[t][u] - above[u][t], 0);
+  const order = TEAMS.map((_, t) => t).sort((a, b) => {
+    if (total[b] !== total[a]) return total[b] - total[a];
+    if (firsts[b] !== firsts[a]) return firsts[b] - firsts[a];
+    const grp = groups[total[a] + "|" + firsts[a]];
+    const ha = h2h(a, grp), hb = h2h(b, grp);
+    if (hb !== ha) return hb - ha;
+    return per[0][b] - per[0][a];
+  });
+  const key = t => [total[t], firsts[t], h2h(t, groups[total[t] + "|" + firsts[t]]), per[0][t]].join("|");
+  const place = []; // posizione con gestione ex aequo
+  order.forEach((t, i) => { place[t] = (i > 0 && key(order[i - 1]) === key(t)) ? place[order[i - 1]] : i + 1; });
+
+  // Vincitori per dimensione: punti → primi posti in quella dimensione
+  const dimWinners = DIMS.map((_, di) => {
+    const best = Math.max(...per[di]);
+    let w = TEAMS.map((_, t) => t).filter(t => per[di][t] === best);
+    const bf = Math.max(...w.map(t => firstsDim[di][t]));
+    w = w.filter(t => firstsDim[di][t] === bf);
+    return { teams: w, points: best };
+  });
+  return { per, total, firsts, order, place, dimWinners, above };
+}
+
+/* ======================= UI ======================= */
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const others = () => TEAMS.map((_, i) => i).filter(i => i !== S.team);
+let reveal = null; // stato della rivelazione (non salvato)
+
+function renderNav() {
+  const tabs = [["classifica", "La nostra classifica"], ["consegna", "Consegna"], ["risultati", "Risultati"]];
+  document.getElementById("nav").innerHTML = S.team === null ? "" :
+    tabs.map(([id, l]) => `<button class="${S.tab === id ? "active" : ""}" data-tab="${id}">${l}</button>`).join("");
+  document.getElementById("whoami").textContent = S.team === null ? "Classifiche, non voti" : "Siete: " + TEAMS[S.team];
+}
+
+function render() {
+  renderNav();
+  if (S.team === null) return renderPick();
+  ({ classifica: renderRanking, consegna: renderDeliver, risultati: renderResults })[S.tab]();
+}
+
+function renderPick() {
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Chi siete?</h2>
+      <p class="hint">Scegliete la vostra squadra. Non potrete votare voi stessi: ordinerete le altre tre pizzerie per ogni dimensione.</p>
+      <div class="team-pick">${TEAMS.map((t, i) => `<button class="btn secondary" data-pick="${i}">${esc(t)}</button>`).join("")}</div>
+    </div>
+    ${backupCard()}`;
+}
+
+function renderRanking() {
+  const toTaste = others();
+  const complete = S.tasted.length === toTaste.length;
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Cene assaggiate</h2>
+      <p class="hint">Dopo ogni cena, aggiungete la pizzeria che vi ha ospitato e collocatela nella vostra classifica, dimensione per dimensione. La classifica resta sul vostro telefono, in segreto.</p>
+      <div class="chips">
+        ${toTaste.map(t => S.tasted.includes(t)
+          ? `<span class="chip done">✓ ${esc(TEAMS[t])}</span>`
+          : `<button class="chip" data-taste="${t}">+ ${esc(TEAMS[t])}</button>`).join("")}
+      </div>
+    </div>
+    ${S.tasted.length === 0 ? `<div class="card"><p class="hint" style="margin:0">Ancora nessuna cena aggiunta.</p></div>` : ""}
+    ${S.tasted.length > 0 ? DIMS.map(d => `
+      <div class="card">
+        <h3>${d.emoji} ${d.name}</h3>
+        <p class="hint">${d.desc}${S.ranks[d.id].length > 1 ? " · trascinate ⠿ per riordinare" : ""}</p>
+        <ol class="rank" data-dim="${d.id}">
+          ${S.ranks[d.id].map((t, i, arr) => `
+            <li><span class="pos p${i + 1}">${i + 1}</span><span class="name">${esc(TEAMS[t])}</span>
+              ${arr.length > 1 ? `<span class="grip" aria-label="Trascina per riordinare">⠿</span>` : ""}</li>`).join("")}
+        </ol>
+      </div>`).join("") : ""}
+    ${S.tasted.length > 0 ? `
+      <div class="card">
+        <h3>📝 Note private</h3>
+        <p class="hint">Promemoria per voi: cosa vi è piaciuto, cosa no. Non vengono condivise.</p>
+        ${S.tasted.map(t => `
+          <div class="slot"><label>${esc(TEAMS[t])}</label>
+          <textarea data-note="${t}" placeholder="Es. impasto leggerissimo, tavola bellissima...">${esc(S.notes[t] || "")}</textarea></div>`).join("")}
+      </div>
+      <details class="card"><summary>Ho aggiunto una cena per sbaglio</summary>
+        <div class="chips" style="margin-top:10px">${S.tasted.map(t => `<button class="chip" data-untaste="${t}">✕ Togli ${esc(TEAMS[t])}</button>`).join("")}</div>
+      </details>` : ""}
+    ${complete ? `<button class="btn block" data-tab="consegna">Classifica completa → Consegna</button>` : ""}`;
+}
+
+function renderDeliver() {
+  const complete = S.tasted.length === others().length;
+  if (!complete) {
+    $app.innerHTML = `<div class="card"><h2>Consegna</h2>
+      <p class="hint">Potrete consegnare la classifica dopo aver assaggiato tutte e tre le altre pizzerie
+      (mancano ancora ${others().length - S.tasted.length}).</p></div>${backupCard()}`;
+    return;
+  }
+  const code = encode(S.team, S.ranks);
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Il vostro codice segreto</h2>
+      <p class="hint">Contiene la vostra classifica completa. Mandatelo a chi raccoglie i risultati (es. su WhatsApp) <b>solo alla fine del torneo</b>. Non rivela nulla a colpo d'occhio, ma se cambiate la classifica il codice cambia: mandate sempre l'ultimo.</p>
+      <div class="code" id="code">${code}</div>
+      <div class="row">
+        <button class="btn secondary" id="copy">Copia</button>
+        ${navigator.share ? `<button class="btn secondary" id="share">Condividi</button>` : ""}
+      </div>
+    </div>
+    ${backupCard()}`;
+  document.getElementById("copy").onclick = async e => {
+    try { await navigator.clipboard.writeText(code); e.target.textContent = "Copiato ✓"; }
+    catch { e.target.textContent = "Copia a mano"; }
+  };
+  const sh = document.getElementById("share");
+  if (sh) sh.onclick = () => navigator.share({ text: `Torneo della Pizza – classifica di ${TEAMS[S.team]}: ${code}` }).catch(() => {});
+}
+
+function renderResults() {
+  if (S.tasted.length === others().length) S.codes[S.team] = encode(S.team, S.ranks);
+  const parsed = TEAMS.map((_, t) => {
+    const c = S.codes[t];
+    if (!c) return null;
+    const r = decode(c);
+    if (r.error) return r;
+    if (r.team !== t) return { error: "Questo codice è di " + TEAMS[r.team] + "." };
+    return r;
+  });
+  const allOk = parsed.every(p => p && !p.error);
+
+  if (reveal && allOk) return renderReveal(compute(parsed));
+
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Raccolta delle classifiche</h2>
+      <p class="hint">Solo chi fa la rivelazione finale usa questa pagina: incollate qui i codici delle quattro squadre. Il vostro si compila da solo quando la classifica è completa.</p>
+      ${TEAMS.map((t, i) => {
+        const p = parsed[i];
+        const st = !S.codes[i] ? "" : p.error ? `<div class="status err">${esc(p.error)}</div>` : `<div class="status ok">✓ Codice valido</div>`;
+        return `<div class="slot"><label>${esc(t)}${i === S.team ? " (voi)" : ""}</label>
+          <input type="text" inputmode="numeric" data-code="${i}" value="${esc(S.codes[i] || "")}" placeholder="es. 1-234-342-…" ${i === S.team && S.tasted.length === others().length ? "readonly" : ""}>
+          ${st}</div>`;
+      }).join("")}
+      <button class="btn block" id="go" ${allOk ? "" : "disabled"}>🎉 Rivela i risultati</button>
+      ${allOk ? "" : `<p class="small" style="margin-top:8px">Servono tutti e quattro i codici.</p>`}
+    </div>
+    <details class="card"><summary>Come si calcola il vincitore</summary>
+      <p class="hint" style="margin-top:10px">Per ogni dimensione ogni squadra ordina le altre tre: il 1° posto vale <b>3 punti</b>, il 2° <b>2</b>, il 3° <b>1</b>.
+      Ogni pizzeria riceve quindi le classifiche delle altre 3 squadre su 4 dimensioni (massimo 36 punti).<br><br>
+      <b>Pari punti?</b> Conta chi ha ricevuto più primi posti; poi gli scontri diretti tra le squadre a pari merito (quante volte una è stata messa sopra l'altra); poi i punti in Bontà.<br><br>
+      <b>Medaglie:</b> per ogni dimensione vince chi ha più punti in quella dimensione (a parità, più primi posti; altrimenti ex aequo).</p>
+    </details>`;
+  document.getElementById("go").onclick = () => { reveal = { step: 0 }; render(); };
+}
+
+function renderReveal(R) {
+  const steps = [
+    ...DIMS.map((d, di) => ({ type: "dim", d, di })),
+    ...[...R.order].reverse().map((t, i) => ({ type: "place", t })),
+    { type: "table" },
+  ];
+  const s = steps[Math.min(reveal.step, steps.length - 1)];
+  const names = ts => ts.map(t => esc(TEAMS[t])).join("<br>e<br>");
+  const medal = p => ["🥇", "🥈", "🥉", "4️⃣"][p - 1];
+  let html = "";
+  if (s.type === "dim") {
+    const w = R.dimWinners[s.di];
+    html = `<div class="card reveal fade"><div class="dim">Miglior ${s.d.name}</div>
+      <div class="emoji">${s.d.emoji}</div><div class="big">${names(w.teams)}</div>
+      <div class="pts">${w.points} punti su 9${w.teams.length > 1 ? " · ex aequo" : ""}</div></div>`;
+  } else if (s.type === "place") {
+    const p = R.place[s.t];
+    html = `<div class="card reveal fade"><div class="dim">${p === 1 ? "Vincitore del torneo" : p + "° posto"}</div>
+      <div class="emoji">${p === 1 ? "🏆" : medal(p)}</div><div class="big">${esc(TEAMS[s.t])}</div>
+      <div class="pts">${R.total[s.t]} punti · ${R.firsts[s.t]} primi posti</div></div>`;
+  } else {
+    html = `<div class="card fade"><h2>Classifica finale</h2>
+      <table><tr><th>Pizzeria</th>${DIMS.map(d => `<th title="${d.name}">${d.emoji}</th>`).join("")}<th>Tot</th><th>1°</th></tr>
+      ${R.order.map(t => `<tr class="${R.place[t] === 1 ? "winner" : ""}"><td>${medal(R.place[t])} ${esc(TEAMS[t])}</td>
+        ${DIMS.map((_, di) => `<td>${R.per[di][t]}${R.dimWinners[di].teams.includes(t) ? "★" : ""}</td>`).join("")}
+        <td><b>${R.total[t]}</b></td><td>${R.firsts[t]}</td></tr>`).join("")}</table>
+      <p class="small">Punti per dimensione (max 9) · ★ = medaglia della dimensione · 1° = primi posti ricevuti</p></div>`;
+  }
+  const last = reveal.step >= steps.length - 1;
+  $app.innerHTML = html + `
+    <div class="row">
+      <button class="btn ghost" id="back">${reveal.step === 0 ? "Esci" : "Indietro"}</button>
+      ${last ? `<button class="btn ghost" id="exit">Chiudi</button>` : `<button class="btn" id="next">${reveal.step < DIMS.length - 1 ? "Prossima medaglia" : reveal.step === DIMS.length - 1 ? "Classifica finale →" : "Avanti"}</button>`}
+    </div>`;
+  document.getElementById("back").onclick = () => { reveal.step === 0 ? (reveal = null) : reveal.step--; render(); };
+  const nx = document.getElementById("next"); if (nx) nx.onclick = () => { reveal.step++; render(); };
+  const ex = document.getElementById("exit"); if (ex) ex.onclick = () => { reveal = null; render(); };
+}
+
+function backupCard() {
+  return `<details class="card"><summary>Backup, cambio telefono, reset</summary>
+    <p class="hint" style="margin-top:10px">I dati stanno solo in questo browser. Salvate un backup se cambiate telefono o svuotate la cache.</p>
+    <div class="row"><button class="btn secondary" id="exp">Scarica backup</button>
+    <button class="btn secondary" id="imp">Carica backup</button></div>
+    <input type="file" id="file" accept="application/json" hidden>
+    <button class="btn ghost block" id="reset">Cancella tutto e ricomincia</button></details>`;
+}
+
+/* ======================= Trascinamento =======================
+   Pointer events (mouse + touch), senza librerie. Si trascina dalla maniglia ⠿. */
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const grip = e.target.closest(".grip");
+  if (!grip || drag) return;
+  e.preventDefault();
+  const li = grip.closest("li"), list = li.parentElement, items = [...list.children];
+  const rects = items.map(x => x.getBoundingClientRect());
+  const from = items.indexOf(li);
+  drag = { li, list, items, rects, from, to: from, startY: e.clientY, id: e.pointerId,
+           step: items.length > 1 ? rects[1].top - rects[0].top : 0 };
+  grip.setPointerCapture(e.pointerId);
+  li.classList.add("dragging");
+  navigator.vibrate?.(10);
+});
+document.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { rects, from, items, step } = drag, last = rects.length - 1;
+  const dy = Math.max(rects[0].top - rects[from].top, Math.min(rects[last].top - rects[from].top, e.clientY - drag.startY));
+  drag.li.style.transform = `translateY(${dy}px)`;
+  const to = Math.max(0, Math.min(last, from + Math.round(dy / step)));
+  if (to !== drag.to) navigator.vibrate?.(5);
+  drag.to = to;
+  items.forEach((it, i) => {
+    if (i === from) return;
+    const shift = from < to && i > from && i <= to ? -step : from > to && i >= to && i < from ? step : 0;
+    it.style.transform = shift ? `translateY(${shift}px)` : "";
+  });
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { list, from, to } = drag;
+  drag = null;
+  if (from !== to) {
+    const a = S.ranks[list.dataset.dim];
+    a.splice(to, 0, a.splice(from, 1)[0]);
+    save();
+  }
+  render();
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
+/* ======================= Eventi ======================= */
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-pick],[data-tab],[data-taste],[data-untaste],#exp,#imp,#reset");
+  if (!el) return;
+  const ds = el.dataset;
+  if (ds.pick !== undefined) {
+    const t = Number(ds.pick);
+    if (!confirm(`Confermate di essere "${TEAMS[t]}"?`)) return;
+    S.team = t; S.tab = "classifica";
+  } else if (ds.tab) { S.tab = ds.tab; reveal = null; }
+  else if (ds.taste !== undefined) {
+    const t = Number(ds.taste);
+    if (!S.tasted.includes(t)) { S.tasted.push(t); DIMS.forEach(d => S.ranks[d.id].push(t)); }
+  } else if (ds.untaste !== undefined) {
+    const t = Number(ds.untaste);
+    if (!confirm(`Togliere ${TEAMS[t]} da tutte le classifiche?`)) return;
+    S.tasted = S.tasted.filter(x => x !== t);
+    DIMS.forEach(d => { S.ranks[d.id] = S.ranks[d.id].filter(x => x !== t); });
+  } else if (el.id === "exp") {
+    const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "torneo-pizza-backup.json"; a.click(); return;
+  } else if (el.id === "imp") { document.getElementById("file").click(); return; }
+  else if (el.id === "reset") {
+    if (!confirm("Cancellare squadra, classifiche, note e codici da questo telefono?")) return;
+    S = emptyState(); reveal = null;
+  }
+  save(); render();
+});
+document.addEventListener("input", e => {
+  const ds = e.target.dataset;
+  if (ds.note !== undefined) { S.notes[ds.note] = e.target.value; save(); }
+});
+document.addEventListener("change", e => {
+  const ds = e.target.dataset;
+  if (ds.code !== undefined) { S.codes[ds.code] = e.target.value.trim(); save(); render(); }
+  if (e.target.id === "file" && e.target.files[0]) {
+    e.target.files[0].text().then(txt => {
+      try { S = Object.assign(emptyState(), JSON.parse(txt)); save(); render(); alert("Backup caricato ✓"); }
+      catch { alert("File di backup non valido."); }
+    });
+  }
+});
+
+render();
+</script>
+</body>
+</html>
