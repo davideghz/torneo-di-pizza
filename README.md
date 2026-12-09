@@ -4,6 +4,10 @@ Web app statica (un solo `index.html`, nessun database) per il torneo di pizza t
 
 👉 **https://torneo-di-pizza.vercel.app**
 
+<p align="center">
+  <img src="screenshot.png" alt="L'app su mobile: a sinistra la classifica di una squadra, a destra la rivelazione del vincitore" width="560">
+</p>
+
 - Ogni squadra, dopo ogni cena, inserisce la pizzeria assaggiata nella propria classifica per ogni dimensione (Bontà, Presentazione, Innovazione, Servizio) e la riordina trascinando.
 - I dati restano nel browser (localStorage), con backup/ripristino in JSON.
 - A fine torneo ogni squadra consegna un codice; chi presenta raccoglie i 4 codici e rivela i risultati.
