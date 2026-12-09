@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Torneo della Pizza</title>
+<title>I 4 ristoranti</title>
 <style>
   :root {
     --bg: #fbf6ee; --card: #fff; --ink: #2b2118; --muted: #7a6a5a;
@@ -76,15 +76,46 @@
   .small { font-size: .8rem; color: var(--muted); }
   .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px; font-size: .88rem; margin-bottom: 10px; }
   details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .qr-btn { border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); color: #fff; border-radius: 10px;
+    padding: 8px 10px; font-size: .9rem; font-weight: 600; cursor: pointer; flex: none; }
+  header .who { margin-top: 8px; font-size: .85rem; background: rgba(255,255,255,.15); display: inline-block;
+    padding: 3px 10px; border-radius: 20px; }
+  .overlay { position: fixed; inset: 0; background: rgba(30, 15, 5, .55); display: flex; align-items: center;
+    justify-content: center; z-index: 20; padding: 20px; }
+  .overlay[hidden] { display: none; }
+  .modal { background: #fff; border-radius: 18px; padding: 20px; max-width: 340px; width: 100%; text-align: center; }
+  .modal h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  .modal .qr svg { width: 100%; height: auto; max-width: 260px; display: block; margin: 10px auto; }
+  .modal .link { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; word-break: break-all; color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
-  <h1>🍕 Torneo della Pizza</h1>
-  <div class="sub" id="whoami">Classifiche, non voti</div>
+  <div class="head-row">
+    <div>
+      <h1>🍕 I 4 ristoranti</h1>
+      <div class="sub">la miglior pizza di Milano e provincia</div>
+    </div>
+    <button class="qr-btn" id="qrOpen" aria-label="Condividi il link con un QR code">▦ QR</button>
+  </div>
+  <div class="who" id="whoami"></div>
 </header>
 <nav id="nav"></nav>
 <main id="app"></main>
+<div class="overlay" id="qrOverlay" hidden>
+  <div class="modal" role="dialog" aria-label="Condividi l'app">
+    <h2>Invita le altre squadre</h2>
+    <p class="hint" style="margin:0">Inquadrate il QR con la fotocamera del telefono.</p>
+    <div class="qr" id="qrBox"></div>
+    <div class="link" id="qrLink"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn secondary" id="qrCopy">Copia link</button>
+      <button class="btn ghost" id="qrClose">Chiudi</button>
+    </div>
+  </div>
+</div>
+<script src="vendor/qrcode.js"></script>
 
 <script>
 /* ======================= Configurazione ======================= */
@@ -106,7 +137,7 @@ const KEY = "torneoPizza_v1";
 /* ======================= Stato ======================= */
 function emptyState() {
   return { team: null, tasted: [], ranks: Object.fromEntries(DIMS.map(d => [d.id, []])),
-           notes: {}, codes: {}, tab: "classifica" };
+           codes: {}, tab: "classifica" };
 }
 let S = load();
 function load() {
@@ -199,7 +230,9 @@ function renderNav() {
   const tabs = [["classifica", "La nostra classifica"], ["consegna", "Consegna"], ["risultati", "Risultati"]];
   document.getElementById("nav").innerHTML = S.team === null ? "" :
     tabs.map(([id, l]) => `<button class="${S.tab === id ? "active" : ""}" data-tab="${id}">${l}</button>`).join("");
-  document.getElementById("whoami").textContent = S.team === null ? "Classifiche, non voti" : "Siete: " + TEAMS[S.team];
+  const who = document.getElementById("whoami");
+  who.textContent = S.team === null ? "" : "Siete: " + TEAMS[S.team];
+  who.hidden = S.team === null;
 }
 
 function render() {
@@ -243,13 +276,6 @@ function renderRanking() {
         </ol>
       </div>`).join("") : ""}
     ${S.tasted.length > 0 ? `
-      <div class="card">
-        <h3>📝 Note private</h3>
-        <p class="hint">Promemoria per voi: cosa vi è piaciuto, cosa no. Non vengono condivise.</p>
-        ${S.tasted.map(t => `
-          <div class="slot"><label>${esc(TEAMS[t])}</label>
-          <textarea data-note="${t}" placeholder="Es. impasto leggerissimo, tavola bellissima...">${esc(S.notes[t] || "")}</textarea></div>`).join("")}
-      </div>
       <details class="card"><summary>Ho aggiunto una cena per sbaglio</summary>
         <div class="chips" style="margin-top:10px">${S.tasted.map(t => `<button class="chip" data-untaste="${t}">✕ Togli ${esc(TEAMS[t])}</button>`).join("")}</div>
       </details>` : ""}
@@ -281,7 +307,7 @@ function renderDeliver() {
     catch { e.target.textContent = "Copia a mano"; }
   };
   const sh = document.getElementById("share");
-  if (sh) sh.onclick = () => navigator.share({ text: `Torneo della Pizza – classifica di ${TEAMS[S.team]}: ${code}` }).catch(() => {});
+  if (sh) sh.onclick = () => navigator.share({ text: `I 4 ristoranti – classifica di ${TEAMS[S.team]}: ${code}` }).catch(() => {});
 }
 
 function renderResults() {
@@ -437,14 +463,10 @@ document.addEventListener("click", e => {
     a.download = "torneo-pizza-backup.json"; a.click(); return;
   } else if (el.id === "imp") { document.getElementById("file").click(); return; }
   else if (el.id === "reset") {
-    if (!confirm("Cancellare squadra, classifiche, note e codici da questo telefono?")) return;
+    if (!confirm("Cancellare squadra, classifiche e codici da questo telefono?")) return;
     S = emptyState(); reveal = null;
   }
   save(); render();
-});
-document.addEventListener("input", e => {
-  const ds = e.target.dataset;
-  if (ds.note !== undefined) { S.notes[ds.note] = e.target.value; save(); }
 });
 document.addEventListener("change", e => {
   const ds = e.target.dataset;
@@ -456,6 +478,24 @@ document.addEventListener("change", e => {
     });
   }
 });
+
+/* ======================= QR code per condividere il link ======================= */
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, "");
+function openQr() {
+  const qr = qrcode(0, "M");
+  qr.addData(APP_URL); qr.make();
+  document.getElementById("qrBox").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  document.getElementById("qrLink").textContent = APP_URL;
+  document.getElementById("qrCopy").textContent = "Copia link";
+  document.getElementById("qrOverlay").hidden = false;
+}
+document.getElementById("qrOpen").onclick = openQr;
+document.getElementById("qrClose").onclick = () => { document.getElementById("qrOverlay").hidden = true; };
+document.getElementById("qrOverlay").onclick = e => { if (e.target.id === "qrOverlay") e.target.hidden = true; };
+document.getElementById("qrCopy").onclick = async e => {
+  try { await navigator.clipboard.writeText(APP_URL); e.target.textContent = "Copiato ✓"; }
+  catch { e.target.textContent = "Copia a mano"; }
+};
 
 render();
 </script>

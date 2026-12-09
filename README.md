@@ -1,4 +1,4 @@
-# 🍕 Torneo della Pizza
+# 🍕 I 4 ristoranti — la miglior pizza di Milano e provincia
 
 Web app statica (un solo `index.html`, nessun database) per il torneo di pizza tra 4 squadre.
 
