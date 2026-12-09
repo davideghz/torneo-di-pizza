@@ -86,48 +86,35 @@
   .small { font-size: .8rem; color: var(--muted); }
   .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px; font-size: .88rem; margin-bottom: 10px; }
   details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
-  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .qr-btn { border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); color: #fff; border-radius: 10px;
-    padding: 8px 10px; font-size: .9rem; font-weight: 600; cursor: pointer; flex: none; }
-  header .who { margin-top: 8px; font-size: .85rem; background: rgba(255,255,255,.15); display: inline-block;
-    padding: 3px 10px; border-radius: 20px; }
+  .team-card { background: var(--red-soft); border-color: #efc7bf; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+  .team-card b { color: var(--red); }
+  .qr-code svg { width: 100%; max-width: 240px; height: auto; display: block; margin: 6px auto 0; }
+  .scan video { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 1; object-fit: cover; display: block; margin: 10px 0; }
   .overlay { position: fixed; inset: 0; background: rgba(30, 15, 5, .55); display: flex; align-items: center;
     justify-content: center; z-index: 20; padding: 20px; }
   .overlay[hidden] { display: none; }
   .modal { background: #fff; border-radius: 18px; padding: 20px; max-width: 340px; width: 100%; text-align: center; }
   .modal h2 { margin: 0 0 4px; font-size: 1.15rem; }
-  .modal .qr svg { width: 100%; height: auto; max-width: 260px; display: block; margin: 10px auto; }
-  .modal .link { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; word-break: break-all; color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
-  <div class="head-row">
-    <div>
-      <h1>🍕 I 4 ristoranti</h1>
-      <div class="sub">la miglior pizza di Milano e provincia</div>
-    </div>
-    <button class="qr-btn" id="qrOpen" aria-label="Condividi il link con un QR code">▦ QR</button>
-  </div>
-  <div class="who" id="whoami"></div>
+  <h1>🍕 I 4 ristoranti</h1>
+  <div class="sub">la miglior pizza di Milano e provincia</div>
 </header>
 <nav id="nav"></nav>
 <main id="app"></main>
-<div class="overlay" id="qrOverlay" hidden>
-  <div class="modal" role="dialog" aria-label="Condividi l'app">
-    <h2>Invita le altre squadre</h2>
-    <p class="hint" style="margin:0">Inquadrate il QR con la fotocamera del telefono.</p>
-    <div class="qr" id="qrBox"></div>
-    <div class="link" id="qrLink"></div>
-    <p class="hint" id="installHint" style="margin:12px 0 0"></p>
-    <button class="btn block" id="installBtn" hidden>📲 Installa l'app sul telefono</button>
-    <div class="row" style="margin-top:12px">
-      <button class="btn secondary" id="qrCopy">Copia link</button>
-      <button class="btn ghost" id="qrClose">Chiudi</button>
-    </div>
+<div class="overlay" id="scanOverlay" hidden>
+  <div class="modal scan" role="dialog" aria-label="Scansiona il QR di una squadra">
+    <h2>Scansiona il QR</h2>
+    <p class="hint" style="margin:0">Inquadrate il QR nella pagina «Consegna» del telefono di un'altra squadra.</p>
+    <video id="scanVideo" playsinline muted></video>
+    <div class="status" id="scanStatus"></div>
+    <button class="btn ghost block" id="scanClose">Chiudi</button>
   </div>
 </div>
 <script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
 
 <script>
 /* ======================= Configurazione ======================= */
@@ -242,15 +229,14 @@ function renderNav() {
   const tabs = [["classifica", "Classifica"], ["consegna", "Consegna"], ["risultati", "Risultati"]];
   document.getElementById("nav").innerHTML = S.team === null ? "" :
     tabs.map(([id, l]) => `<button class="${S.tab === id ? "active" : ""}" data-tab="${id}">${l}</button>`).join("");
-  const who = document.getElementById("whoami");
-  who.textContent = S.team === null ? "" : "Siete: " + TEAMS[S.team];
-  who.hidden = S.team === null;
 }
+const teamCard = () => `<div class="card team-card">🍕 <span>Siete: <b>${esc(TEAMS[S.team])}</b></span></div>`;
 
 function render() {
   renderNav();
   if (S.team === null) return renderPick();
   ({ classifica: renderRanking, consegna: renderDeliver, risultati: renderResults })[S.tab]();
+  if (!(S.tab === "risultati" && reveal)) $app.insertAdjacentHTML("afterbegin", teamCard());
 }
 
 function renderPick() {
@@ -260,6 +246,7 @@ function renderPick() {
       <p class="hint">Scegliete la vostra squadra. Non potrete votare voi stessi: ordinerete le altre tre pizzerie per ogni dimensione.</p>
       <div class="team-pick">${TEAMS.map((t, i) => `<button class="btn secondary" data-pick="${i}">${esc(t)}</button>`).join("")}</div>
     </div>
+    ${installCard()}
     ${backupCard()}`;
 }
 
@@ -306,7 +293,8 @@ function renderDeliver() {
   $app.innerHTML = `
     <div class="card">
       <h2>Il vostro codice segreto</h2>
-      <p class="hint">Contiene la vostra classifica completa. Mandatelo a chi raccoglie i risultati (es. su WhatsApp) <b>solo alla fine del torneo</b>. Non rivela nulla a colpo d'occhio, ma se cambiate la classifica il codice cambia: mandate sempre l'ultimo.</p>
+      <p class="hint">Contiene la vostra classifica completa. Consegnatelo a chi raccoglie i risultati <b>solo alla fine del torneo</b>: fategli inquadrare il QR, oppure mandategli il codice (es. su WhatsApp). Se cambiate la classifica il codice cambia: consegnate sempre l'ultimo.</p>
+      <div class="qr-code">${qrSvg(code)}</div>
       <div class="code" id="code">${code}</div>
       <div class="row">
         <button class="btn secondary" id="copy">Copia</button>
@@ -339,7 +327,8 @@ function renderResults() {
   $app.innerHTML = `
     <div class="card">
       <h2>Raccolta delle classifiche</h2>
-      <p class="hint">Solo chi fa la rivelazione finale usa questa pagina: incollate qui i codici delle quattro squadre. Il vostro si compila da solo quando la classifica è completa.</p>
+      <p class="hint">Solo chi fa la rivelazione finale usa questa pagina: scansionate il QR di ogni squadra (pagina «Consegna» del loro telefono) oppure incollate i codici. Il vostro si compila da solo quando la classifica è completa.</p>
+      <button class="btn block" id="scan" style="margin-bottom:14px">📷 Scansiona il QR di una squadra</button>
       ${TEAMS.map((t, i) => {
         const p = parsed[i];
         const st = !S.codes[i] ? "" : p.error ? `<div class="status err">${esc(p.error)}</div>` : `<div class="status ok">✓ Codice valido</div>`;
@@ -357,6 +346,7 @@ function renderResults() {
       <b>Medaglie:</b> per ogni dimensione vince chi ha più punti in quella dimensione (a parità, più primi posti; altrimenti ex aequo).</p>
     </details>`;
   document.getElementById("go").onclick = () => { reveal = { step: 0 }; render(); };
+  document.getElementById("scan").onclick = openScanner;
 }
 
 function renderReveal(R) {
@@ -491,44 +481,82 @@ document.addEventListener("change", e => {
   }
 });
 
-/* ======================= QR code per condividere il link ======================= */
-const APP_URL = location.origin + location.pathname.replace(/index\.html$/, "");
-function openQr() {
+/* ======================= QR della consegna ======================= */
+function qrSvg(text) {
   const qr = qrcode(0, "M");
-  qr.addData(APP_URL); qr.make();
-  document.getElementById("qrBox").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-  document.getElementById("qrLink").textContent = APP_URL;
-  document.getElementById("qrCopy").textContent = "Copia link";
-  document.getElementById("qrOverlay").hidden = false;
+  qr.addData(text); qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
-document.getElementById("qrOpen").onclick = openQr;
-document.getElementById("qrClose").onclick = () => { document.getElementById("qrOverlay").hidden = true; };
-document.getElementById("qrOverlay").onclick = e => { if (e.target.id === "qrOverlay") e.target.hidden = true; };
-document.getElementById("qrCopy").onclick = async e => {
-  try { await navigator.clipboard.writeText(APP_URL); e.target.textContent = "Copiato ✓"; }
-  catch { e.target.textContent = "Copia a mano"; }
-};
 
-render();
+/* Lettura del QR con la fotocamera (jsQR) */
+let scan = null;
+async function openScanner() {
+  const ov = document.getElementById("scanOverlay"), video = document.getElementById("scanVideo"),
+        st = document.getElementById("scanStatus");
+  st.className = "status"; st.textContent = "Avvio della fotocamera…";
+  ov.hidden = false;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    scan = { stream, canvas: document.createElement("canvas"), last: "" };
+    video.srcObject = stream; await video.play();
+    st.textContent = "Inquadrate il QR…";
+    tickScan();
+  } catch {
+    st.className = "status err";
+    st.textContent = "Impossibile usare la fotocamera: controllate i permessi, oppure incollate il codice a mano.";
+  }
+}
+function tickScan() {
+  if (!scan) return;
+  const video = document.getElementById("scanVideo"), st = document.getElementById("scanStatus");
+  if (video.readyState >= 2 && video.videoWidth) {
+    const { canvas } = scan, w = 480, h = Math.round(video.videoHeight * w / video.videoWidth);
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, w, h);
+    const hit = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" });
+    if (hit && hit.data !== scan.last) {
+      scan.last = hit.data;
+      const r = decode(hit.data);
+      if (r.error) { st.className = "status err"; st.textContent = "QR non valido: " + r.error; }
+      else {
+        S.codes[r.team] = hit.data.trim(); save();
+        navigator.vibrate?.(30);
+        closeScanner(); render();
+        return;
+      }
+    }
+  }
+  requestAnimationFrame(tickScan);
+}
+function closeScanner() {
+  if (scan) scan.stream.getTracks().forEach(t => t.stop());
+  scan = null;
+  document.getElementById("scanVideo").srcObject = null;
+  document.getElementById("scanOverlay").hidden = true;
+}
+document.getElementById("scanClose").onclick = closeScanner;
 
 /* ======================= Installazione (PWA) ======================= */
 let installEvt = null;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-function updateInstallUI() {
-  const btn = document.getElementById("installBtn"), hint = document.getElementById("installHint");
-  btn.hidden = !installEvt || standalone;
-  hint.textContent = standalone ? "" : installEvt ? "" : isIOS
-    ? "Per averla sulla schermata Home: Safari → Condividi ⬆︎ → «Aggiungi alla schermata Home»."
-    : "Per averla sulla schermata Home: menu del browser → «Installa app» o «Aggiungi a schermata Home».";
+function installCard() {
+  if (standalone) return "";
+  return `<div class="card"><h3>📲 Installate l'app</h3>
+    <p class="hint" style="margin:0">${installEvt ? "Mettetela sulla schermata Home: si apre a schermo intero e funziona anche offline."
+      : isIOS ? "Per averla sulla schermata Home: Safari → Condividi ⬆︎ → «Aggiungi alla schermata Home». Fatelo prima di compilare la classifica: su iPhone l'app installata non vede i dati inseriti in Safari."
+      : "Per averla sulla schermata Home: menu del browser → «Installa app» o «Aggiungi a schermata Home»."}</p>
+    ${installEvt ? `<button class="btn block" id="installBtn">Installa l'app sul telefono</button>` : ""}</div>`;
 }
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; updateInstallUI(); });
-window.addEventListener("appinstalled", () => { installEvt = null; updateInstallUI(); });
-document.getElementById("installBtn").onclick = async () => {
-  if (!installEvt) return;
-  installEvt.prompt(); await installEvt.userChoice; installEvt = null; updateInstallUI();
-};
-updateInstallUI();
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; render(); });
+window.addEventListener("appinstalled", () => { installEvt = null; render(); });
+document.addEventListener("click", async e => {
+  if (!e.target.closest("#installBtn") || !installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice; installEvt = null; render();
+});
+
+render();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

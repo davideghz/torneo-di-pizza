@@ -1,7 +1,7 @@
 // Service worker: l'app funziona anche offline.
 // Rete prima (così gli aggiornamenti arrivano subito), cache come riserva.
-const CACHE = "i4ristoranti-v1";
-const ASSETS = ["./", "index.html", "vendor/qrcode.js", "manifest.webmanifest",
+const CACHE = "i4ristoranti-v2";
+const ASSETS = ["./", "index.html", "vendor/qrcode.js", "vendor/jsQR.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
 self.addEventListener("install", e => {
