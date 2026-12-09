@@ -79,10 +79,29 @@
   .reveal .pts { color: var(--muted); }
   .fade { animation: fade .5s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-  th, td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: center; }
-  th:first-child, td:first-child { text-align: left; }
-  tr.winner td { font-weight: 700; }
+  .podium { display: flex; align-items: flex-end; gap: 8px; margin: 6px 0 4px; }
+  .podium > div { flex: 1; text-align: center; min-width: 0; }
+  .podium .pname { font-size: .85rem; font-weight: 600; line-height: 1.2; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .podium .step { border-radius: 10px 10px 0 0; display: flex; flex-direction: column; justify-content: center;
+    background: var(--red-soft); color: var(--red); }
+  .podium .step b { font-size: 1.5rem; line-height: 1; }
+  .podium .step span { font-size: .8rem; margin-top: 4px; }
+  .podium .first .step { background: var(--gold); color: #fff; }
+  .podium .h1 { height: 120px; } .podium .h2 { height: 88px; } .podium .h3 { height: 64px; }
+  .podium .crown { font-size: 1.8rem; }
+  .final-list { list-style: none; padding: 0; margin: 0; }
+  .final-list li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .final-list li:last-child { border-bottom: 0; }
+  .final-list .who { flex: 1; min-width: 0; }
+  .final-list .who b { display: block; }
+  .final-list .medals { font-size: .8rem; color: var(--muted); }
+  .final-list .tot { font-weight: 700; font-size: 1.1rem; }
+  .final-list .tot small { font-weight: 400; font-size: .75rem; color: var(--muted); }
+  .tie-note { font-size: .82rem; color: var(--muted); background: #fff8ea; border: 1px solid #f0e0b8; border-radius: 10px;
+    padding: 8px 10px; margin-top: 10px; }
+  .detail-row { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+  .detail-row:last-child { border-bottom: 0; }
+  .detail-row .crit { color: var(--muted); }
   .small { font-size: .8rem; color: var(--muted); }
   .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px; font-size: .88rem; margin-bottom: 10px; }
   details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
@@ -399,12 +418,7 @@ function renderReveal(R) {
       <div class="emoji">${p === 1 ? "🏆" : medal(p)}</div><div class="big">${esc(TEAMS[s.t])}</div>
       <div class="pts">${R.total[s.t]} punti · ${R.firsts[s.t]} primi posti</div></div>`;
   } else {
-    html = `<div class="card fade"><h2>Classifica finale</h2>
-      <table><tr><th>Pizzeria</th>${DIMS.map(d => `<th title="${d.name}">${d.emoji}</th>`).join("")}<th>Tot</th><th>1°</th></tr>
-      ${R.order.map(t => `<tr class="${R.place[t] === 1 ? "winner" : ""}"><td>${medal(R.place[t])} ${esc(TEAMS[t])}</td>
-        ${DIMS.map((_, di) => `<td>${R.per[di][t]}${R.dimWinners[di].teams.includes(t) ? "★" : ""}</td>`).join("")}
-        <td><b>${R.total[t]}</b></td><td>${R.firsts[t]}</td></tr>`).join("")}</table>
-      <p class="small">Punti per criterio (max 9) · ★ = medaglia del criterio · 1° = primi posti ricevuti</p></div>`;
+    html = finalStandings(R);
   }
   const last = reveal.step >= steps.length - 1;
   $app.innerHTML = html + `
@@ -415,6 +429,46 @@ function renderReveal(R) {
   document.getElementById("back").onclick = () => { reveal.step === 0 ? (reveal = null) : reveal.step--; render(); };
   const nx = document.getElementById("next"); if (nx) nx.onclick = () => { reveal.step++; render(); };
   const ex = document.getElementById("exit"); if (ex) ex.onclick = () => { reveal = null; render(); };
+}
+
+function finalStandings(R) {
+  const [a, b, c] = R.order;
+  const hClass = t => "h" + Math.min(R.place[t], 3);
+  const col = (t, cls = "") => t === undefined ? "<div></div>" : `<div class="${cls}">
+      ${R.place[t] === 1 ? `<div class="crown">🏆</div>` : ""}
+      <div class="pname">${esc(TEAMS[t])}</div>
+      <div class="step ${hClass(t)}"><b>${R.place[t]}°</b><span>${R.total[t]} punti</span></div></div>`;
+  const medalsOf = t => DIMS.filter((_, di) => R.dimWinners[di].teams.includes(t)).map(d => `${d.emoji} ${d.name}`);
+
+  // Spiega i pari punti tra squadre vicine in classifica
+  const notes = [];
+  R.order.forEach((t, i) => {
+    const u = R.order[i + 1];
+    if (u === undefined || R.total[t] !== R.total[u]) return;
+    const pair = `${esc(TEAMS[t])} e ${esc(TEAMS[u])} hanno ${R.total[t]} punti`;
+    if (R.place[t] === R.place[u]) notes.push(`${pair}: ex aequo.`);
+    else if (R.firsts[t] !== R.firsts[u]) notes.push(`${pair}: passa avanti ${esc(TEAMS[t])} con più primi posti (${R.firsts[t]} contro ${R.firsts[u]}).`);
+    else if (R.above[t][u] !== R.above[u][t]) notes.push(`${pair} e gli stessi primi posti: decidono gli scontri diretti.`);
+    else notes.push(`${pair} e gli stessi primi posti: decidono i punti in Bontà.`);
+  });
+
+  return `<div class="card fade"><h2>Classifica finale</h2>
+      <div class="podium">${col(b)}${col(a, "first")}${col(c)}</div>
+    </div>
+    <div class="card fade">
+      <ol class="final-list">${R.order.map(t => `
+        <li><span class="pos p${Math.min(R.place[t], 3)}">${R.place[t]}</span>
+          <span class="who"><b>${esc(TEAMS[t])}</b>
+            <span class="medals">${medalsOf(t).length ? "🏅 " + medalsOf(t).join(" · ") : "&nbsp;"}</span></span>
+          <span class="tot">${R.total[t]} <small>pt</small></span></li>`).join("")}
+      </ol>
+      ${notes.map(n => `<div class="tie-note">⚖️ ${n}</div>`).join("")}
+    </div>
+    <details class="card fade"><summary>Dettaglio punti per criterio</summary>
+      ${R.order.map(t => `<div class="detail-row"><b>${esc(TEAMS[t])}</b> · ${R.total[t]} punti · ${R.firsts[t]} primi posti<br>
+        <span class="crit">${DIMS.map((d, di) => `${d.emoji} ${d.name} ${R.per[di][t]}${R.dimWinners[di].teams.includes(t) ? " 🏅" : ""}`).join(" · ")}</span></div>`).join("")}
+      <p class="small" style="margin:8px 0 0">Ogni criterio vale al massimo 9 punti (3 squadre × 3 punti); 🏅 = medaglia del criterio.</p>
+    </details>`;
 }
 
 function backupCard() {
