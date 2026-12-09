@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I 4 ristoranti – QR di test</title>
+<style>
+  body { margin: 0; font-family: -apple-system, system-ui, sans-serif; background: #fbf6ee; color: #2b2118; padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  h2 { margin: 28px 0 4px; font-size: 1.1rem; }
+  p { margin: 0 0 12px; color: #7a6a5a; font-size: .92rem; max-width: 760px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid #eadfce; border-radius: 14px; padding: 14px; text-align: center; }
+  .card svg { width: 100%; max-width: 180px; height: auto; display: block; margin: 0 auto 8px; }
+  .team { font-weight: 600; font-size: .92rem; }
+  .code { font-family: ui-monospace, Menlo, monospace; letter-spacing: .15em; color: #c0392b; margin-top: 2px; }
+  .bad { border-color: #c0392b; border-style: dashed; }
+</style>
+</head>
+<body>
+<h1>🍕 QR di test</h1>
+<p>Sul telefono aprite l'app, scegliete una squadra <b>senza aggiungere cene</b>, andate su <b>Risultati → 📷 Scansiona il QR di una squadra</b> e inquadrate i QR di una serie, uno alla volta. A fine prova: <i>Backup → Cancella tutto e ricomincia</i>.</p>
+
+<h2>Serie A – pareggio risolto dagli spareggi</h2>
+<p>Atteso: 🏆 O' Miracolo 26 · Del Re 26 · Terrazzi 24 · Della Luna 20 (avviso di pari punti).</p>
+<div class="grid" id="A"></div>
+
+<h2>Serie B – vittoria netta</h2>
+<p>Atteso: 🏆 Della Luna 33 · Terrazzi 25 · O' Miracolo 20 · Del Re 18.</p>
+<div class="grid" id="B"></div>
+
+<h2>Codice non valido</h2>
+<p>Deve comparire "QR non valido" e lo scanner deve restare aperto.</p>
+<div class="grid" id="X"></div>
+
+<script src="vendor/qrcode.js"></script>
+<script>
+const TEAMS = ["Pizzeria O' Miracolo", "Pizzeria del Re", "Pizzeria Terrazzi", "Pizzeria della Luna"];
+const SETS = {
+  A: ["PC488", "P4HJW", "PCGKH", "TV5ZT"],
+  B: ["FD5L5", "Z8MEA", "AL2W7", "RUTQX"],
+};
+const svg = text => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); };
+for (const [id, codes] of Object.entries(SETS)) {
+  document.getElementById(id).innerHTML = codes.map((c, i) =>
+    `<div class="card">${svg(c)}<div class="team">${TEAMS[i]}</div><div class="code">${c}</div></div>`).join("");
+}
+document.getElementById("X").innerHTML =
+  `<div class="card bad">${svg("PC489")}<div class="team">Codice sbagliato</div><div class="code">PC489</div></div>`;
+</script>
+</body>
+</html>
